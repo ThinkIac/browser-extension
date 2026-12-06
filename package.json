@@ -1,0 +1,44 @@
+{
+  "dependencies": {},
+  "description": "Ponte servidor entre o kernel ThinkIac e a extensão ThinkIac for Chrome: expõe o Chrome como tools browser.* para os agentes.",
+  "license": "MIT",
+  "main": "index.js",
+  "manifest": {
+    "color": "#f59e0b",
+    "iconPreset": {
+      "name": "Globe",
+      "pack": "lucide"
+    },
+    "menu": {
+      "id": "browser-extension",
+      "label": "Extensões conectadas",
+      "target": "left",
+      "view": "Index"
+    },
+    "name": "Browser Extension"
+  },
+  "name": "browser-extension",
+  "runtime": {
+    "provides": {
+      "events": [
+        "browser:extension.connected",
+        "browser:extension.disconnected",
+        "browser:extension.approved",
+        "browser:extension.revoked"
+      ],
+      "tools": [
+        "browser_navigate",
+        "browser_read_page",
+        "browser_click",
+        "browser_type",
+        "browser_screenshot",
+        "browser_list_extensions"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/bridge.test.js test/contract.test.js"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

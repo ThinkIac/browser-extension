@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+*.zip
+.browser-extension.local.json
