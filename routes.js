@@ -15,5 +15,3 @@ export async function router_link(ws, context, msg) {
    */
   return routerLinkImpl(ws, context, msg);
 }
-
-export default router_link;

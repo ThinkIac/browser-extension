@@ -30,10 +30,12 @@ test('contrato: as 6 tools têm @register_tool no index.js', () => {
 
 test('contrato: rota @stream em src/routes.js e sem attachTransport', () => {
   const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
-  assert.match(routes, /@register_router link/);
-  assert.match(routes, /@stream/);
-  assert.match(routes, /@direction bidirectional/);
-  assert.match(routes, /@channel browser-extension:link/);
+  // A implementação vive em src/routes.js mas o REGISTO da rota vive só
+  // em routes.js na raiz: se src também tivesse a tag JSDoc, o kernel
+  // montaria o canal duas vezes e cada frame seria tratado em duplicado.
+  // (A menção em prosa no cabeçalho do ficheiro não conta: só conta a
+  // tag dentro de um bloco JSDoc, linha a começar por "* @register_router".)
+  assert.doesNotMatch(routes, /^\s*\*\s*@register_router/m);
   assert.match(routes, /export async function router_link\(ws, context, msg\)/);
   const srcIndex = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
   const transport = readFileSync(new URL('../src/transport.js', import.meta.url), 'utf8');

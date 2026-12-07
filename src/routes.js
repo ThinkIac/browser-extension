@@ -3,8 +3,8 @@
 //
 // O kernel (Lógos) já tem um hub WebSocket em /ws (WsHub). Não se cria
 // um segundo servidor nem um endpoint /extension: o kernel descobre
-// esta rota pelo JSDoc @register_router / @stream e regista-a no hub
-// (mountStreamRoutes), despachando cada frame do canal
+// esta rota pelo JSDoc de registo no ficheiro routes.js da raiz e
+// regista-a no hub (mountStreamRoutes), despachando cada frame do canal
 // 'browser-extension:link' para router_link(ws, context, msg).
 // O contexto do kernel traz { pkg, sessionId, ws, osChannel } — NÃO
 // traz wss nem authenticate(), e não há nenhuma função authenticate()
@@ -191,17 +191,13 @@ export function createRouterLink({ registry = routerRegistry, runTool = null } =
 
 const defaultRouterLink = createRouterLink({ registry: routerRegistry });
 
-/**
- * @register_router link
- * @stream
- * @direction bidirectional
- * @channel browser-extension:link
- */
+// Sem a tag JSDoc de registo da rota aqui de propósito: o registo vive
+// só em routes.js na raiz do pacote. Se esta função também tivesse a tag,
+// o kernel montaria o canal duas vezes e cada frame seria tratado em
+// duplicado (respostas JSON-RPC e runTool a correr 2x).
 export async function router_link(ws, context, msg) {
   const norm = normalizeArgs(ws, context, msg);
   // Se a instância do pacote ligou as suas deps, o handler dela é
   // usado; senão usa-se o handler do registry singleton acima.
   return (boundRouterLink ?? defaultRouterLink)(norm.ws, norm.context, norm.msg);
 }
-
-export default router_link;
