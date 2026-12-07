@@ -45,3 +45,13 @@ test('contrato: rota @stream em src/routes.js e sem attachTransport', () => {
   assert.doesNotMatch(transport, /EXTENSION_ENDPOINT/);
   assert.doesNotMatch(transport, /wss:\/\/thinkiac\.cloud\/extension/);
 });
+
+test('contrato: routes.js na raiz do pacote (convenção hermes/terminal)', () => {
+  const rootRoutes = readFileSync(new URL('../routes.js', import.meta.url), 'utf8');
+  assert.match(rootRoutes, /@register_router link/);
+  assert.match(rootRoutes, /@stream/);
+  assert.match(rootRoutes, /@direction bidirectional/);
+  assert.match(rootRoutes, /@channel browser-extension:link/);
+  assert.match(rootRoutes, /export async function router_link\(ws, context, msg\)/);
+  assert.match(rootRoutes, /from '\.\/src\/routes\.js'/);
+});
