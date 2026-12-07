@@ -5,15 +5,23 @@
 // side panel da extensão. Isto aqui é a superfície que a UI do shell
 // chama (rotas HTTP do pacote, a ligar ao router do kernel no onBoot):
 //   GET    /browser-extension/extensions        → listExtensions()
+//   POST   /browser-extension/pairing-code      → createPairingCode()
 //   POST   /browser-extension/extensions/approve → approveExtension()
 //   POST   /browser-extension/extensions/revoke  → revokeExtension()
 //   GET    /browser-extension/extensions/:id/log → extensionActivityLog()
+//
+// Pareamento (decisão do João): o PAINEL gera o código e o utilizador
+// digita-o na extensão. O painel chama createPairingCode() e mostra o
+// código de 6 dígitos ao utilizador; a extensão envia-o no primeiro
+// frame auth e a rota @stream consome-o (uso único, TTL 10 min).
+// A extensão nunca gera o seu próprio código.
 //
 // O log de atividade é em memória nesta versão (cap 200 entradas);
 // a versão persistente deve usar o store do pacote (Scriba), como
 // calendar e tasks fazem — ver TODO em createPanelApi.
 
 import { DEDICATED_SESSION_ID } from './governance.js';
+import { PAIRING_CODE_TTL_MS } from './transport.js';
 
 export const ACTIVITY_LOG_CAP = 200;
 
@@ -34,7 +42,7 @@ export function createActivityLog() {
   };
 }
 
-export function createPanelApi({ registry, activityLog, onEvent = () => {} } = {}) {
+export function createPanelApi({ registry, activityLog, onEvent = () => {}, now = () => Date.now() } = {}) {
   if (!registry) throw new Error('createPanelApi precisa de um ExtensionRegistry.');
   const log = activityLog ?? createActivityLog();
   // Estado de aprovação por sessão: 'pending' | 'approved' | 'revoked'.
@@ -43,6 +51,21 @@ export function createPanelApi({ registry, activityLog, onEvent = () => {} } = {
   const approvals = new Map();
 
   return {
+    /**
+     * Gera um código de pareamento de 6 dígitos para o painel mostrar
+     * ao utilizador. O utilizador digita-o na extensão; o primeiro
+     * frame auth da extensão consome-o (uso único, TTL 10 min).
+     * O código em si nunca vai para o log de atividade.
+     * Devolve { code, expiresAt } (expiresAt em ms, epoch).
+     */
+    createPairingCode(userId = null) {
+      const code = registry.createPairingCode(userId);
+      const expiresAt = now() + PAIRING_CODE_TTL_MS;
+      log.push({ tool: 'extension.pairing_code_created', ok: true });
+      onEvent('browser:extension.pairing_code_created', { expiresAt });
+      return { code, expiresAt };
+    },
+
     /** Lista extensões ligadas + estado de aprovação de cada uma. */
     listExtensions() {
       return registry.list().map((e) => ({

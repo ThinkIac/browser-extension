@@ -37,7 +37,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/bridge.test.js test/contract.test.js"
+    "test": "node --test test/bridge.test.js test/contract.test.js test/routes.test.js test/pairing.test.js"
   },
   "type": "module",
   "version": "0.1.0"

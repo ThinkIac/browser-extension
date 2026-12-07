@@ -14,12 +14,13 @@
 // plano), como no calendar — `pick` resolve os dois formatos.
 
 import { createBrowserExtensionPackage } from './src/index.js';
+import { router_link, STREAM_CHANNEL } from './src/routes.js';
 
 const pkg = createBrowserExtensionPackage();
 export const registry = pkg.registry;
 export const panelApi = pkg.panelApi;
 export const runTool = pkg.runTool;
-export { createBrowserExtensionPackage };
+export { createBrowserExtensionPackage, router_link, STREAM_CHANNEL };
 
 function pick(flat, key) {
   const f = flat ?? {};

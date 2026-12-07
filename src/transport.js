@@ -1,21 +1,24 @@
 // packages/browser-extension/src/transport.js
 // Transporte + registo de extensões ligadas.
 //
-// Desenho: a extensão abre UMA ligação persistente para o Runtime
-// (WebSocket em /extension, ver `attachTransport` abaixo) e fica à escuta.
-// O kernel nunca empurra nada para o Chrome sem essa ligação: cada tool
-// browser.* é um pedido JSON-RPC 2.0 enviado pela ligação da extensão
-// pareada, com timeout de 30 s, e a resposta volta pela mesma ligação.
+// Desenho (@stream, sem mudança no kernel): a extensão abre UMA ligação
+// persistente ao hub WebSocket já existente do Runtime, em /ws, canal
+// 'browser-extension:link' (ver src/routes.js, router_link). O kernel
+// descobre a rota pelo JSDoc @register_router / @stream e despacha cada
+// frame para router_link(ws, context, msg). O kernel nunca empurra nada
+// para o Chrome sem essa ligação: cada tool browser.* é um pedido
+// JSON-RPC 2.0 enviado pela ligação da extensão pareada, com timeout
+// de 30 s, e a resposta volta pela mesma ligação (handleMessage).
 //
-// Sem dependências: não há servidor WebSocket aqui. O `attachTransport`
-// recebe um servidor compatível com `ws` (ou o transporte do kernel) e
-// liga os eventos; o registo, o pareamento e o encaminhamento são puros
-// e testáveis sem rede. TODO de integração: no onBoot do pacote, passar
-// o servidor WS do kernel (ou instalar `ws` e criar um em /extension).
+// Sem dependências: não há servidor WebSocket aqui. Não existe
+// attachTransport nem endpoint /extension — o hub /ws já existe no
+// kernel (Lógos, WsHub) e um segundo WebSocketServer na mesma porta
+// entraria em conflito com ele. O registo, o pareamento e o
+// encaminhamento são puros e testáveis sem rede.
 
 import { randomInt } from 'node:crypto';
 
-export const EXTENSION_ENDPOINT = '/extension';
+export const STREAM_CHANNEL = 'browser-extension:link';
 export const PAIRING_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 export const DEFAULT_RPC_TIMEOUT_MS = 30_000;
 
@@ -174,43 +177,3 @@ export class ExtensionRegistry {
   }
 }
 
-// ── Ligação ao servidor WebSocket real (TODO de integração) ────
-// `wss` é um WebSocketServer (pacote `ws`) ou o transporte do kernel,
-// com `.on('connection', (ws, req) => ...)` e `ws.on('message'|'close')`.
-// A autenticação é feita antes de registar: o primeiro frame, ou o
-// query `?code=`, tem de trazer um código de pareamento válido ou um
-// Bearer do utilizador. Sem isso, a ligação é fechada com 4401.
-// TODO(kernel): chamar no onBoot com o servidor do Runtime e o
-// `authenticate()` do host; hoje nenhum servidor é criado aqui.
-export function attachTransport(wss, registry, { authenticate } = {}) {
-  if (!wss || typeof wss.on !== 'function') {
-    throw new Error('attachTransport precisa de um servidor WebSocket (ws) ou do transporte do kernel.');
-  }
-  wss.on('connection', async (ws, req) => {
-    const url = new URL(req?.url ?? EXTENSION_ENDPOINT, 'http://localhost');
-    const code = url.searchParams.get('code');
-    let userId = null;
-    try {
-      if (typeof authenticate === 'function') userId = await authenticate(req);
-    } catch {
-      ws.close?.(4401, 'Não autenticado');
-      return;
-    }
-    if (code) {
-      const res = registry.consumePairingCode(code, userId);
-      if (!res.ok) {
-        ws.close?.(4401, res.reason);
-        return;
-      }
-      userId = res.userId;
-    }
-    // sessionId da ligação: identidade do transporte, nunca dos args.
-    const sessionId = `ext-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const connection = { send: (text) => ws.send(text), close: () => ws.close?.() };
-    registry.add(sessionId, connection, { userId, userAgent: req?.headers?.['user-agent'] ?? null });
-    ws.on('message', (data) => registry.handleMessage(sessionId, data.toString()));
-    ws.on('close', () => registry.remove(sessionId));
-    ws.on('error', () => registry.remove(sessionId));
-  });
-  return wss;
-}
